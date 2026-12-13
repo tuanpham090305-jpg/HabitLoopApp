@@ -13,7 +13,9 @@ data class Habit(
     val iconName: String = "check",
     val reminderTime: String = "08:00", // "HH:mm" e.g. "08:00", "20:00"
     val createdAt: Long = System.currentTimeMillis(),
-    val completedDates: Set<String> = emptySet() // Set of "yyyy-MM-dd"
+    val completedDates: Set<String> = emptySet(), // Set of "yyyy-MM-dd"
+    val isPinned: Boolean = false,
+    val pinnedAt: Long = 0L
 ) {
     fun isCompletedOn(dateStr: String): Boolean {
         return completedDates.contains(dateStr)

@@ -1,6 +1,7 @@
 package com.example.habitloop.ui.viewmodel
 
 import android.app.Application
+import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.habitloop.data.model.Habit
@@ -41,12 +42,14 @@ data class HabitUiState(
     val completedCountToday: Int = 0,
     val totalCountToday: Int = 0,
     val todayProgressPercent: Float = 0f,
-    val totalActiveStreak: Int = 0
+    val totalActiveStreak: Int = 0,
+    val isDarkTheme: Boolean = false
 )
 
 class HabitViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: HabitRepository = HabitRepositoryImpl(application)
+    private val prefs = application.getSharedPreferences("habitloop_prefs", Context.MODE_PRIVATE)
 
     private val _habits = MutableStateFlow<List<Habit>>(emptyList())
     private val _selectedFilter = MutableStateFlow(HabitFilter.TODAY)
@@ -55,6 +58,7 @@ class HabitViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedDate = MutableStateFlow(DateUtils.getTodayString())
     private val _showAddEditDialog = MutableStateFlow(false)
     private val _habitToEdit = MutableStateFlow<Habit?>(null)
+    private val _isDarkTheme = MutableStateFlow(prefs.getBoolean("is_dark_theme", false))
 
     private val _uiState = MutableStateFlow(HabitUiState())
     val uiState: StateFlow<HabitUiState> = _uiState.asStateFlow()
@@ -90,7 +94,11 @@ class HabitViewModel(application: Application) : AndroidViewModel(application) {
                 HabitFilter.TODAY -> queryFiltered
                 HabitFilter.ALL -> queryFiltered
                 HabitFilter.COMPLETED -> queryFiltered.filter { it.isCompletedOn(selectedDate) }
-            }
+            }.sortedWith(
+                compareByDescending<Habit> { it.isPinned }
+                    .thenByDescending { it.pinnedAt }
+                    .thenByDescending { it.createdAt }
+            )
 
             val totalToday = habits.size
             val completedToday = habits.count { it.isCompletedOn(selectedDate) }
@@ -114,15 +122,22 @@ class HabitViewModel(application: Application) : AndroidViewModel(application) {
         combine(
             filterAndHabitsFlow,
             _showAddEditDialog,
-            _habitToEdit
-        ) { partialState, showDialog, habitToEdit ->
+            _habitToEdit,
+            _isDarkTheme
+        ) { partialState, showDialog, habitToEdit, darkTheme ->
             partialState.copy(
                 showAddEditDialog = showDialog,
-                habitToEdit = habitToEdit
+                habitToEdit = habitToEdit,
+                isDarkTheme = darkTheme
             )
         }.onEach { state ->
             _uiState.value = state
         }.launchIn(viewModelScope)
+    }
+
+    fun toggleDarkTheme(enabled: Boolean) {
+        _isDarkTheme.value = enabled
+        prefs.edit().putBoolean("is_dark_theme", enabled).apply()
     }
 
     fun selectTab(tab: BottomNavTab) {
@@ -168,17 +183,31 @@ class HabitViewModel(application: Application) : AndroidViewModel(application) {
         description: String,
         colorHex: String,
         iconName: String,
-        reminderTime: String
+        reminderTime: String,
+        isPinned: Boolean = false
     ) {
         viewModelScope.launch {
             val currentEdit = _habitToEdit.value
+            val now = System.currentTimeMillis()
+            val pinnedAt = if (isPinned) {
+                if (currentEdit?.isPinned == true && currentEdit.pinnedAt > 0L) {
+                    currentEdit.pinnedAt
+                } else {
+                    now
+                }
+            } else {
+                0L
+            }
+
             if (currentEdit != null) {
                 val updated = currentEdit.copy(
                     title = title.trim(),
                     description = description.trim(),
                     colorHex = colorHex,
                     iconName = iconName,
-                    reminderTime = reminderTime
+                    reminderTime = reminderTime,
+                    isPinned = isPinned,
+                    pinnedAt = pinnedAt
                 )
                 repository.updateHabit(updated)
             } else {
@@ -187,7 +216,9 @@ class HabitViewModel(application: Application) : AndroidViewModel(application) {
                     description = description.trim(),
                     colorHex = colorHex,
                     iconName = iconName,
-                    reminderTime = reminderTime
+                    reminderTime = reminderTime,
+                    isPinned = isPinned,
+                    pinnedAt = pinnedAt
                 )
                 repository.addHabit(newHabit)
             }

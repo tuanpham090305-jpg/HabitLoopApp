@@ -11,7 +11,7 @@ class HabitDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
 
     companion object {
         private const val DATABASE_NAME = "habitloop.db"
-        private const val DATABASE_VERSION = 2
+        private const val DATABASE_VERSION = 3
 
         private const val TABLE_HABITS = "habits"
         private const val COLUMN_HABIT_ID = "id"
@@ -21,6 +21,8 @@ class HabitDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
         private const val COLUMN_ICON_NAME = "icon_name"
         private const val COLUMN_REMINDER_TIME = "reminder_time"
         private const val COLUMN_CREATED_AT = "created_at"
+        private const val COLUMN_IS_PINNED = "is_pinned"
+        private const val COLUMN_PINNED_AT = "pinned_at"
 
         private const val TABLE_COMPLETIONS = "habit_completions"
         private const val COLUMN_COMPLETION_ID = "id"
@@ -37,7 +39,9 @@ class HabitDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
                 $COLUMN_COLOR_HEX TEXT,
                 $COLUMN_ICON_NAME TEXT,
                 $COLUMN_REMINDER_TIME TEXT,
-                $COLUMN_CREATED_AT INTEGER
+                $COLUMN_CREATED_AT INTEGER,
+                $COLUMN_IS_PINNED INTEGER DEFAULT 0,
+                $COLUMN_PINNED_AT INTEGER DEFAULT 0
             )
         """.trimIndent()
 
@@ -57,9 +61,16 @@ class HabitDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_HABITS")
-        db.execSQL("DROP TABLE IF EXISTS $TABLE_COMPLETIONS")
-        onCreate(db)
+        if (oldVersion < 3) {
+            try {
+                db.execSQL("ALTER TABLE $TABLE_HABITS ADD COLUMN $COLUMN_IS_PINNED INTEGER DEFAULT 0")
+                db.execSQL("ALTER TABLE $TABLE_HABITS ADD COLUMN $COLUMN_PINNED_AT INTEGER DEFAULT 0")
+            } catch (_: Exception) {
+                db.execSQL("DROP TABLE IF EXISTS $TABLE_HABITS")
+                db.execSQL("DROP TABLE IF EXISTS $TABLE_COMPLETIONS")
+                onCreate(db)
+            }
+        }
     }
 
     private fun seedInitialData(db: SQLiteDatabase) {
@@ -121,6 +132,8 @@ class HabitDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
             put(COLUMN_ICON_NAME, habit.iconName)
             put(COLUMN_REMINDER_TIME, habit.reminderTime)
             put(COLUMN_CREATED_AT, habit.createdAt)
+            put(COLUMN_IS_PINNED, if (habit.isPinned) 1 else 0)
+            put(COLUMN_PINNED_AT, habit.pinnedAt)
         }
         db.insert(TABLE_HABITS, null, cv)
 
@@ -141,7 +154,7 @@ class HabitDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
         val cursor = db.query(
             TABLE_HABITS,
             null, null, null, null, null,
-            "$COLUMN_CREATED_AT DESC"
+            "$COLUMN_IS_PINNED DESC, $COLUMN_PINNED_AT DESC, $COLUMN_CREATED_AT DESC"
         )
 
         cursor.use { c ->
@@ -153,6 +166,8 @@ class HabitDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
                 val iconName = c.getString(c.getColumnIndexOrThrow(COLUMN_ICON_NAME)) ?: "check"
                 val reminderTime = c.getString(c.getColumnIndexOrThrow(COLUMN_REMINDER_TIME)) ?: ""
                 val createdAt = c.getLong(c.getColumnIndexOrThrow(COLUMN_CREATED_AT))
+                val isPinnedInt = c.getInt(c.getColumnIndexOrThrow(COLUMN_IS_PINNED))
+                val pinnedAt = c.getLong(c.getColumnIndexOrThrow(COLUMN_PINNED_AT))
 
                 val completedSet = getCompletionsForHabit(db, id)
 
@@ -165,7 +180,9 @@ class HabitDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
                         iconName = iconName,
                         reminderTime = reminderTime,
                         createdAt = createdAt,
-                        completedDates = completedSet
+                        completedDates = completedSet,
+                        isPinned = (isPinnedInt == 1),
+                        pinnedAt = pinnedAt
                     )
                 )
             }
@@ -204,6 +221,8 @@ class HabitDatabaseHelper(context: Context) : SQLiteOpenHelper(context, DATABASE
             put(COLUMN_COLOR_HEX, habit.colorHex)
             put(COLUMN_ICON_NAME, habit.iconName)
             put(COLUMN_REMINDER_TIME, habit.reminderTime)
+            put(COLUMN_IS_PINNED, if (habit.isPinned) 1 else 0)
+            put(COLUMN_PINNED_AT, habit.pinnedAt)
         }
         db.update(TABLE_HABITS, cv, "$COLUMN_HABIT_ID = ?", arrayOf(habit.id))
     }

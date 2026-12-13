@@ -17,7 +17,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.DarkMode
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Loop
 import androidx.compose.material.icons.filled.Refresh
@@ -28,6 +30,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -47,6 +51,8 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun SettingsScreen(
+    isDarkTheme: Boolean,
+    onToggleDarkTheme: (Boolean) -> Unit,
     onResetData: () -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -129,7 +135,27 @@ fun SettingsScreen(
             }
         }
 
-        // Settings Section
+        // Interface Settings Section
+        item {
+            Text(
+                text = "Giao diện",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Bold,
+                color = MaterialTheme.colorScheme.onSurface
+            )
+            Spacer(modifier = Modifier.height(8.dp))
+
+            SettingToggleItemCard(
+                title = "Giao diện tối",
+                description = if (isDarkTheme) "Đang bật chế độ tối" else "Đang sử dụng chế độ sáng",
+                icon = if (isDarkTheme) Icons.Default.DarkMode else Icons.Default.LightMode,
+                iconColor = if (isDarkTheme) Color(0xFFFFB74D) else MaterialTheme.colorScheme.primary,
+                checked = isDarkTheme,
+                onCheckedChange = onToggleDarkTheme
+            )
+        }
+
+        // Data Settings Section
         item {
             Text(
                 text = "Tùy chọn dữ liệu",
@@ -232,6 +258,72 @@ fun SettingsScreen(
             },
             shape = RoundedCornerShape(20.dp)
         )
+    }
+}
+
+@Composable
+fun SettingToggleItemCard(
+    title: String,
+    description: String,
+    icon: ImageVector,
+    iconColor: Color,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(40.dp)
+                    .clip(CircleShape)
+                    .background(iconColor.copy(alpha = 0.15f)),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = iconColor,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+
+            Spacer(modifier = Modifier.width(14.dp))
+
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.onSurface
+                )
+                Spacer(modifier = Modifier.height(2.dp))
+                Text(
+                    text = description,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+
+            Switch(
+                checked = checked,
+                onCheckedChange = onCheckedChange,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = Color.White,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                )
+            )
+        }
     }
 }
 

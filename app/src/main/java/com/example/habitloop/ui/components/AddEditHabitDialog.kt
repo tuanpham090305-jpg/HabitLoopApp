@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -22,13 +23,18 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -61,7 +67,7 @@ val COLOR_PALETTE = listOf(
 fun AddEditHabitDialog(
     habitToEdit: Habit?,
     onDismiss: () -> Unit,
-    onSave: (title: String, description: String, colorHex: String, iconName: String, reminderTime: String) -> Unit,
+    onSave: (title: String, description: String, colorHex: String, iconName: String, reminderTime: String, isPinned: Boolean) -> Unit,
     onDelete: ((String) -> Unit)? = null
 ) {
     var title by remember { mutableStateOf(habitToEdit?.title ?: "") }
@@ -69,6 +75,7 @@ fun AddEditHabitDialog(
     var selectedColor by remember { mutableStateOf(habitToEdit?.colorHex ?: COLOR_PALETTE[0]) }
     var selectedIcon by remember { mutableStateOf(habitToEdit?.iconName ?: IconHelper.iconOptions[0].name) }
     var reminderTime by remember { mutableStateOf(habitToEdit?.reminderTime ?: "08:00") }
+    var isPinned by remember { mutableStateOf(habitToEdit?.isPinned ?: false) }
     var titleError by remember { mutableStateOf(false) }
 
     // Smart reminder time suggestion when user changes title or icon
@@ -142,9 +149,70 @@ fun AddEditHabitDialog(
 
                 Spacer(modifier = Modifier.height(16.dp))
 
+                // Pin on top toggle switch card
+                Card(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(36.dp)
+                                .clip(CircleShape)
+                                .background(
+                                    if (isPinned) MaterialTheme.colorScheme.primary.copy(alpha = 0.2f)
+                                    else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.1f)
+                                ),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.PushPin,
+                                contentDescription = null,
+                                tint = if (isPinned) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+
+                        Spacer(modifier = Modifier.width(12.dp))
+
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Ghim lên đầu",
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.Bold,
+                                color = MaterialTheme.colorScheme.onSurface
+                            )
+                            Text(
+                                text = "Ưu tiên hiển thị thói quen ở đầu danh sách",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+
+                        Switch(
+                            checked = isPinned,
+                            onCheckedChange = { isPinned = it },
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = Color.White,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.outline,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceVariant
+                            )
+                        )
+                    }
+                }
+
+                Spacer(modifier = Modifier.height(16.dp))
+
                 // Smart Reminder Time Input & Suggestion
                 Text(
-                    text = "Giờ nhắc nhở thông tính",
+                    text = "Giờ nhắc nhở thông minh",
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface
@@ -270,7 +338,7 @@ fun AddEditHabitDialog(
                     if (title.isBlank()) {
                         titleError = true
                     } else {
-                        onSave(title, description, selectedColor, selectedIcon, reminderTime)
+                        onSave(title, description, selectedColor, selectedIcon, reminderTime, isPinned)
                     }
                 },
                 shape = RoundedCornerShape(12.dp),

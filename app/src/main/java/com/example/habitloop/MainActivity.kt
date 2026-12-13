@@ -29,8 +29,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircleOutline
+import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Loop
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FloatingActionButton
@@ -44,11 +46,13 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -73,7 +77,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            HabitLoopTheme {
+            val uiState by viewModel.uiState.collectAsState()
+            HabitLoopTheme(darkTheme = uiState.isDarkTheme) {
                 Surface(
                     modifier = Modifier.fillMaxSize(),
                     color = MaterialTheme.colorScheme.background
@@ -207,6 +212,8 @@ fun HabitLoopApp(viewModel: HabitViewModel) {
                     }
                     BottomNavTab.SETTINGS -> {
                         SettingsScreen(
+                            isDarkTheme = uiState.isDarkTheme,
+                            onToggleDarkTheme = { viewModel.toggleDarkTheme(it) },
                             onResetData = { viewModel.resetToSampleData() }
                         )
                     }
@@ -219,8 +226,8 @@ fun HabitLoopApp(viewModel: HabitViewModel) {
             AddEditHabitDialog(
                 habitToEdit = uiState.habitToEdit,
                 onDismiss = { viewModel.dismissAddEditDialog() },
-                onSave = { title, desc, color, icon, reminderTime ->
-                    viewModel.saveHabit(title, desc, color, icon, reminderTime)
+                onSave = { title, desc, color, icon, reminderTime, isPinned ->
+                    viewModel.saveHabit(title, desc, color, icon, reminderTime, isPinned)
                 },
                 onDelete = { habitId ->
                     viewModel.deleteHabit(habitId)
@@ -235,6 +242,13 @@ fun HabitsTabScreen(
     viewModel: HabitViewModel,
     uiState: com.example.habitloop.ui.viewmodel.HabitUiState
 ) {
+    val pinnedHabits = remember(uiState.filteredHabits) {
+        uiState.filteredHabits.filter { it.isPinned }
+    }
+    val otherHabits = remember(uiState.filteredHabits) {
+        uiState.filteredHabits.filter { !it.isPinned }
+    }
+
     Column(
         modifier = Modifier.fillMaxSize()
     ) {
@@ -272,18 +286,100 @@ fun HabitsTabScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
-                items(
-                    items = uiState.filteredHabits,
-                    key = { habit -> habit.id }
-                ) { habit ->
-                    HabitItemCard(
-                        habit = habit,
-                        selectedDateStr = uiState.selectedDate,
-                        onToggleCompletion = { habitId -> viewModel.toggleHabitCompletion(habitId) },
-                        onEditHabit = { habitToEdit -> viewModel.openEditHabitDialog(habitToEdit) }
-                    )
+                // Section 1: Pinned Habits
+                if (pinnedHabits.isNotEmpty()) {
+                    item {
+                        SectionHeader(
+                            title = "Thói quen đã ghim",
+                            count = pinnedHabits.size,
+                            icon = Icons.Default.PushPin,
+                            iconTint = MaterialTheme.colorScheme.primary
+                        )
+                    }
+                    items(
+                        items = pinnedHabits,
+                        key = { habit -> habit.id }
+                    ) { habit ->
+                        HabitItemCard(
+                            habit = habit,
+                            selectedDateStr = uiState.selectedDate,
+                            onToggleCompletion = { habitId -> viewModel.toggleHabitCompletion(habitId) },
+                            onEditHabit = { habitToEdit -> viewModel.openEditHabitDialog(habitToEdit) }
+                        )
+                    }
+                }
+
+                // Section 2: Unpinned Habits
+                if (otherHabits.isNotEmpty()) {
+                    if (pinnedHabits.isNotEmpty()) {
+                        item {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            SectionHeader(
+                                title = "Thói quen khác",
+                                count = otherHabits.size,
+                                icon = Icons.AutoMirrored.Filled.List,
+                                iconTint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    items(
+                        items = otherHabits,
+                        key = { habit -> habit.id }
+                    ) { habit ->
+                        HabitItemCard(
+                            habit = habit,
+                            selectedDateStr = uiState.selectedDate,
+                            onToggleCompletion = { habitId -> viewModel.toggleHabitCompletion(habitId) },
+                            onEditHabit = { habitToEdit -> viewModel.openEditHabitDialog(habitToEdit) }
+                        )
+                    }
                 }
             }
+        }
+    }
+}
+
+@Composable
+fun SectionHeader(
+    title: String,
+    count: Int,
+    icon: ImageVector,
+    iconTint: Color,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleSmall,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onSurface
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Box(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(iconTint.copy(alpha = 0.12f))
+                .padding(horizontal = 7.dp, vertical = 2.dp)
+        ) {
+            Text(
+                text = "$count",
+                style = MaterialTheme.typography.labelSmall,
+                fontWeight = FontWeight.ExtraBold,
+                color = iconTint,
+                fontSize = 11.sp
+            )
         }
     }
 }
