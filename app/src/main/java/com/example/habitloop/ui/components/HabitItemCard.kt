@@ -4,6 +4,7 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
@@ -57,7 +58,7 @@ fun HabitItemCard(
     selectedDateStr: String,
     onToggleCompletion: (String) -> Unit,
     onEditHabit: (Habit) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
 ) {
     val isCompleted = habit.isCompletedOn(selectedDateStr)
     val habitColor = parseColor(habit.colorHex)
@@ -83,15 +84,22 @@ fun HabitItemCard(
     )
 
     Card(
+        onClick = { onEditHabit(habit) },
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 6.dp)
-            .clickable { onEditHabit(habit) },
-        shape = RoundedCornerShape(22.dp),
+            .padding(horizontal = 16.dp, vertical = 6.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(
-            containerColor = if (isCompleted) habitColor.copy(alpha = 0.08f) else MaterialTheme.colorScheme.surface
+            containerColor = if (isCompleted) habitColor.copy(alpha = 0.12f) else MaterialTheme.colorScheme.surface,
         ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (isCompleted) habitColor.copy(alpha = 0.35f) else MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.3f),
+        ),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = 0.dp,
+            pressedElevation = 2.dp,
+        ),
     ) {
         Row(
             modifier = Modifier

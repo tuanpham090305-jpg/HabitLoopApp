@@ -35,7 +35,6 @@ import androidx.compose.material.icons.filled.Loop
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -171,24 +170,10 @@ fun HabitLoopApp(viewModel: HabitViewModel) {
         bottomBar = {
             HabitBottomNavigationBar(
                 selectedTab = uiState.selectedTab,
-                onTabSelected = { tab -> viewModel.selectTab(tab) }
+                onTabSelected = { tab -> viewModel.selectTab(tab) },
+                onAddHabitClick = { viewModel.openAddHabitDialog() },
             )
         },
-        floatingActionButton = {
-            if (uiState.selectedTab == BottomNavTab.HABITS) {
-                FloatingActionButton(
-                    onClick = { viewModel.openAddHabitDialog() },
-                    containerColor = MaterialTheme.colorScheme.primary,
-                    contentColor = MaterialTheme.colorScheme.onPrimary,
-                    shape = RoundedCornerShape(18.dp)
-                ) {
-                    Icon(
-                        imageVector = Icons.Default.Add,
-                        contentDescription = "Thêm thói quen"
-                    )
-                }
-            }
-        }
     ) { innerPadding ->
         Box(
             modifier = Modifier
