@@ -1,10 +1,10 @@
 package com.example.habitloop.ui.viewmodel
 
 import android.app.Application
-import android.content.Context
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.habitloop.data.model.Habit
+import com.example.habitloop.data.preferences.UserPreferencesRepository
 import com.example.habitloop.data.repository.HabitRepository
 import com.example.habitloop.data.repository.HabitRepositoryImpl
 import com.example.habitloop.utils.DateUtils
@@ -49,7 +49,7 @@ data class HabitUiState(
 class HabitViewModel(application: Application) : AndroidViewModel(application) {
 
     private val repository: HabitRepository = HabitRepositoryImpl(application)
-    private val prefs = application.getSharedPreferences("habitloop_prefs", Context.MODE_PRIVATE)
+    private val userPreferencesRepository = UserPreferencesRepository(application)
 
     private val _habits = MutableStateFlow<List<Habit>>(emptyList())
     private val _selectedFilter = MutableStateFlow(HabitFilter.TODAY)
@@ -58,7 +58,7 @@ class HabitViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedDate = MutableStateFlow(DateUtils.getTodayString())
     private val _showAddEditDialog = MutableStateFlow(false)
     private val _habitToEdit = MutableStateFlow<Habit?>(null)
-    private val _isDarkTheme = MutableStateFlow(prefs.getBoolean("is_dark_theme", false))
+    private val _isDarkTheme = MutableStateFlow(false)
 
     private val _uiState = MutableStateFlow(HabitUiState())
     val uiState: StateFlow<HabitUiState> = _uiState.asStateFlow()
@@ -67,6 +67,14 @@ class HabitViewModel(application: Application) : AndroidViewModel(application) {
         // Schedule WorkManager daily reminders
         HabitReminderWorker.scheduleDailyReminder(application)
 
+        // Observe DataStore for Dark Theme preference
+        userPreferencesRepository.isDarkThemeFlow
+            .onEach { isDark ->
+                _isDarkTheme.value = isDark
+            }
+            .launchIn(viewModelScope)
+
+        // Observe Room database for Habits list
         repository.getHabits()
             .onEach { habitsList ->
                 _habits.value = habitsList
@@ -136,8 +144,9 @@ class HabitViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun toggleDarkTheme(enabled: Boolean) {
-        _isDarkTheme.value = enabled
-        prefs.edit().putBoolean("is_dark_theme", enabled).apply()
+        viewModelScope.launch {
+            userPreferencesRepository.setDarkTheme(enabled)
+        }
     }
 
     fun selectTab(tab: BottomNavTab) {

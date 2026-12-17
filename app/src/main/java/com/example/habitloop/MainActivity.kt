@@ -37,6 +37,7 @@ import androidx.compose.material3.CenterAlignedTopAppBar
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import android.util.Log
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -72,8 +73,10 @@ class MainActivity : ComponentActivity() {
 
     private val viewModel: HabitViewModel by viewModels()
 
+    // 1. Callback onCreate: Khởi tạo Activity, thiết lập giao diện Compose
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        Log.d(TAG, "Callback 1 - onCreate: Activity đang được tạo và khởi tạo UI")
         enableEdgeToEdge()
         setContent {
             val uiState by viewModel.uiState.collectAsState()
@@ -86,6 +89,40 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    // 2. Callback onStart: Activity chuẩn bị hiển thị cho người dùng
+    override fun onStart() {
+        super.onStart()
+        Log.d(TAG, "Callback 2 - onStart: Activity đã chuẩn bị hiển thị trên màn hình")
+    }
+
+    // 3. Callback onResume: Activity đang hiển thị ở foreground và sẵn sàng tương tác
+    override fun onResume() {
+        super.onResume()
+        Log.d(TAG, "Callback 3 - onResume: Activity đang hoạt động ở tiền cảnh (foreground)")
+    }
+
+    // 4. Callback onPause: Activity tạm dừng tương tác (ví dụ khi mở dialog hệ thống hoặc chuyển app)
+    override fun onPause() {
+        super.onPause()
+        Log.d(TAG, "Callback 4 - onPause: Activity tạm dừng tương tác với người dùng")
+    }
+
+    // 5. Callback onStop: Activity bị ẩn hoàn toàn khỏi màn hình
+    override fun onStop() {
+        super.onStop()
+        Log.d(TAG, "Callback 5 - onStop: Activity đã bị ẩn khỏi màn hình")
+    }
+
+    // 6. Callback onDestroy: Activity bị hủy hoàn toàn giải phóng tài nguyên
+    override fun onDestroy() {
+        super.onDestroy()
+        Log.d(TAG, "Callback 6 - onDestroy: Activity bị hủy")
+    }
+
+    companion object {
+        private const val TAG = "MainActivityLifecycle"
     }
 }
 
@@ -234,90 +271,94 @@ fun HabitsTabScreen(
         uiState.filteredHabits.filter { !it.isPinned }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize()
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(bottom = 16.dp)
     ) {
         // Dashboard Header Progress Card
-        ProgressOverviewCard(
-            completedCount = uiState.completedCountToday,
-            totalCount = uiState.totalCountToday,
-            progressPercent = uiState.todayProgressPercent,
-            totalStreak = uiState.totalActiveStreak,
-            selectedDate = uiState.selectedDate
-        )
+        item {
+            ProgressOverviewCard(
+                completedCount = uiState.completedCountToday,
+                totalCount = uiState.totalCountToday,
+                progressPercent = uiState.todayProgressPercent,
+                totalStreak = uiState.totalActiveStreak,
+                selectedDate = uiState.selectedDate
+            )
+        }
 
         // Weekly Calendar Strip (Monday T2 to Sunday CN)
-        HabitCalendarStrip(
-            selectedDateStr = uiState.selectedDate,
-            onDateSelected = { date -> viewModel.setSelectedDate(date) }
-        )
+        item {
+            HabitCalendarStrip(
+                selectedDateStr = uiState.selectedDate,
+                onDateSelected = { date -> viewModel.setSelectedDate(date) }
+            )
+        }
 
         // Filter Chips & Search Bar
-        HabitFilterRow(
-            selectedFilter = uiState.selectedFilter,
-            onFilterSelected = { filter -> viewModel.setFilter(filter) },
-            searchQuery = uiState.searchQuery,
-            onSearchQueryChange = { query -> viewModel.setSearchQuery(query) }
-        )
+        item {
+            HabitFilterRow(
+                selectedFilter = uiState.selectedFilter,
+                onFilterSelected = { filter -> viewModel.setFilter(filter) },
+                searchQuery = uiState.searchQuery,
+                onSearchQueryChange = { query -> viewModel.setSearchQuery(query) }
+            )
+        }
 
         // Habit List or Empty State
         if (uiState.filteredHabits.isEmpty()) {
-            EmptyStateView(
-                searchQuery = uiState.searchQuery,
-                onAddClick = { viewModel.openAddHabitDialog() }
-            )
+            item {
+                EmptyStateView(
+                    searchQuery = uiState.searchQuery,
+                    onAddClick = { viewModel.openAddHabitDialog() }
+                )
+            }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 16.dp)
-            ) {
-                // Section 1: Pinned Habits
+            // Section 1: Pinned Habits
+            if (pinnedHabits.isNotEmpty()) {
+                item {
+                    SectionHeader(
+                        title = "Thói quen đã ghim",
+                        count = pinnedHabits.size,
+                        icon = Icons.Default.PushPin,
+                        iconTint = MaterialTheme.colorScheme.primary
+                    )
+                }
+                items(
+                    items = pinnedHabits,
+                    key = { habit -> habit.id }
+                ) { habit ->
+                    HabitItemCard(
+                        habit = habit,
+                        selectedDateStr = uiState.selectedDate,
+                        onToggleCompletion = { habitId -> viewModel.toggleHabitCompletion(habitId) },
+                        onEditHabit = { habitToEdit -> viewModel.openEditHabitDialog(habitToEdit) }
+                    )
+                }
+            }
+
+            // Section 2: Unpinned Habits
+            if (otherHabits.isNotEmpty()) {
                 if (pinnedHabits.isNotEmpty()) {
                     item {
+                        Spacer(modifier = Modifier.height(10.dp))
                         SectionHeader(
-                            title = "Thói quen đã ghim",
-                            count = pinnedHabits.size,
-                            icon = Icons.Default.PushPin,
-                            iconTint = MaterialTheme.colorScheme.primary
-                        )
-                    }
-                    items(
-                        items = pinnedHabits,
-                        key = { habit -> habit.id }
-                    ) { habit ->
-                        HabitItemCard(
-                            habit = habit,
-                            selectedDateStr = uiState.selectedDate,
-                            onToggleCompletion = { habitId -> viewModel.toggleHabitCompletion(habitId) },
-                            onEditHabit = { habitToEdit -> viewModel.openEditHabitDialog(habitToEdit) }
+                            title = "Thói quen khác",
+                            count = otherHabits.size,
+                            icon = Icons.AutoMirrored.Filled.List,
+                            iconTint = MaterialTheme.colorScheme.onSurfaceVariant
                         )
                     }
                 }
-
-                // Section 2: Unpinned Habits
-                if (otherHabits.isNotEmpty()) {
-                    if (pinnedHabits.isNotEmpty()) {
-                        item {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            SectionHeader(
-                                title = "Thói quen khác",
-                                count = otherHabits.size,
-                                icon = Icons.AutoMirrored.Filled.List,
-                                iconTint = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                    }
-                    items(
-                        items = otherHabits,
-                        key = { habit -> habit.id }
-                    ) { habit ->
-                        HabitItemCard(
-                            habit = habit,
-                            selectedDateStr = uiState.selectedDate,
-                            onToggleCompletion = { habitId -> viewModel.toggleHabitCompletion(habitId) },
-                            onEditHabit = { habitToEdit -> viewModel.openEditHabitDialog(habitToEdit) }
-                        )
-                    }
+                items(
+                    items = otherHabits,
+                    key = { habit -> habit.id }
+                ) { habit ->
+                    HabitItemCard(
+                        habit = habit,
+                        selectedDateStr = uiState.selectedDate,
+                        onToggleCompletion = { habitId -> viewModel.toggleHabitCompletion(habitId) },
+                        onEditHabit = { habitToEdit -> viewModel.openEditHabitDialog(habitToEdit) }
+                    )
                 }
             }
         }
@@ -377,7 +418,7 @@ fun EmptyStateView(
 ) {
     Box(
         modifier = modifier
-            .fillMaxSize()
+            .fillMaxWidth()
             .padding(32.dp),
         contentAlignment = Alignment.Center
     ) {

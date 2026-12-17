@@ -1,13 +1,14 @@
 package com.example.habitloop.data.repository
 
 import android.content.Context
-import com.example.habitloop.data.db.HabitDatabaseHelper
+import com.example.habitloop.data.local.HabitRoomDatabase
+import com.example.habitloop.data.local.entity.HabitCompletionEntity
+import com.example.habitloop.data.local.entity.HabitEntity
 import com.example.habitloop.data.model.Habit
 import com.example.habitloop.utils.DateUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 
 interface HabitRepository {
@@ -21,52 +22,60 @@ interface HabitRepository {
 
 class HabitRepositoryImpl(context: Context) : HabitRepository {
 
-    private val dbHelper = HabitDatabaseHelper(context.applicationContext)
-    private val _habitsFlow = MutableStateFlow<List<Habit>>(emptyList())
+    private val habitDao = HabitRoomDatabase.getDatabase(context.applicationContext).habitDao()
 
-    init {
-        refreshData()
+    override fun getHabits(): Flow<List<Habit>> {
+        return habitDao.getAllHabitsWithCompletions().map { list ->
+            list.map { it.toDomain() }
+        }
     }
-
-    private fun refreshData() {
-        val habits = dbHelper.getAllHabits()
-        _habitsFlow.value = habits
-    }
-
-    override fun getHabits(): Flow<List<Habit>> = _habitsFlow.asStateFlow()
 
     override suspend fun addHabit(habit: Habit) {
         withContext(Dispatchers.IO) {
-            dbHelper.insertHabit(habit)
-            refreshData()
+            val habitEntity = HabitEntity.fromDomain(habit)
+            habitDao.insertHabit(habitEntity)
+
+            val completionEntities = habit.completedDates.map { dateStr ->
+                HabitCompletionEntity(habitId = habit.id, dateStr = dateStr)
+            }
+            if (completionEntities.isNotEmpty()) {
+                habitDao.insertCompletions(completionEntities)
+            }
         }
     }
 
     override suspend fun updateHabit(habit: Habit) {
         withContext(Dispatchers.IO) {
-            dbHelper.updateHabit(habit)
-            refreshData()
+            val habitEntity = HabitEntity.fromDomain(habit)
+            habitDao.updateHabit(habitEntity)
         }
     }
 
     override suspend fun deleteHabit(habitId: String) {
         withContext(Dispatchers.IO) {
-            dbHelper.deleteHabit(habitId)
-            refreshData()
+            habitDao.deleteHabitCompletions(habitId)
+            habitDao.deleteHabit(habitId)
         }
     }
 
     override suspend fun toggleHabitCompletion(habitId: String, dateStr: String) {
         withContext(Dispatchers.IO) {
-            dbHelper.toggleCompletion(habitId, dateStr)
-            refreshData()
+            val count = habitDao.getCompletionCount(habitId, dateStr)
+            if (count > 0) {
+                habitDao.deleteCompletion(habitId, dateStr)
+            } else {
+                habitDao.insertCompletion(HabitCompletionEntity(habitId = habitId, dateStr = dateStr))
+            }
         }
     }
 
     override suspend fun resetToSampleData() {
         withContext(Dispatchers.IO) {
-            dbHelper.resetData()
-            refreshData()
+            val (sampleHabits, sampleCompletions) = HabitRoomDatabase.getSampleData()
+            habitDao.deleteAllHabits()
+            habitDao.deleteAllCompletions()
+            habitDao.insertHabits(sampleHabits)
+            habitDao.insertCompletions(sampleCompletions)
         }
     }
 }

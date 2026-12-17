@@ -78,11 +78,97 @@ fun AddEditHabitDialog(
     var isPinned by remember { mutableStateOf(habitToEdit?.isPinned ?: false) }
     var titleError by remember { mutableStateOf(false) }
 
+    // State for confirmation popups
+    var showSaveConfirmDialog by remember { mutableStateOf(false) }
+    var showDeleteConfirmDialog by remember { mutableStateOf(false) }
+
     // Smart reminder time suggestion when user changes title or icon
     LaunchedEffect(title, selectedIcon) {
         if (habitToEdit == null && title.isNotBlank()) {
             reminderTime = SmartReminderHelper.suggestReminderTime(selectedIcon, title)
         }
+    }
+
+    // Confirmation dialog when deleting a habit
+    if (showDeleteConfirmDialog && habitToEdit != null && onDelete != null) {
+        AlertDialog(
+            onDismissRequest = { showDeleteConfirmDialog = false },
+            title = {
+                Text(
+                    text = "Xác nhận xóa thói quen",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Bạn có chắc chắn muốn xóa thói quen \"${habitToEdit.title}\" không? Hành động này không thể hoàn tác.",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showDeleteConfirmDialog = false
+                        onDelete(habitToEdit.id)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text("Xóa", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showDeleteConfirmDialog = false },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Hủy")
+                }
+            },
+            shape = RoundedCornerShape(20.dp)
+        )
+    }
+
+    // Confirmation dialog when saving changes to an existing habit
+    if (showSaveConfirmDialog && habitToEdit != null) {
+        AlertDialog(
+            onDismissRequest = { showSaveConfirmDialog = false },
+            title = {
+                Text(
+                    text = "Xác nhận thay đổi",
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = "Bạn có chắc chắn muốn lưu các thay đổi cho thói quen \"${habitToEdit.title}\" không?",
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showSaveConfirmDialog = false
+                        onSave(title, description, selectedColor, selectedIcon, reminderTime, isPinned)
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = parseColor(selectedColor))
+                ) {
+                    Text("Xác nhận", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = { showSaveConfirmDialog = false },
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text("Hủy")
+                }
+            },
+            shape = RoundedCornerShape(20.dp)
+        )
     }
 
     AlertDialog(
@@ -100,7 +186,7 @@ fun AddEditHabitDialog(
                 )
 
                 if (habitToEdit != null && onDelete != null) {
-                    IconButton(onClick = { onDelete(habitToEdit.id) }) {
+                    IconButton(onClick = { showDeleteConfirmDialog = true }) {
                         Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Xóa thói quen",
@@ -337,6 +423,8 @@ fun AddEditHabitDialog(
                 onClick = {
                     if (title.isBlank()) {
                         titleError = true
+                    } else if (habitToEdit != null) {
+                        showSaveConfirmDialog = true
                     } else {
                         onSave(title, description, selectedColor, selectedIcon, reminderTime, isPinned)
                     }
